@@ -40,6 +40,7 @@ Person person = await context.QueryDefault<Person>("MATCH (p:Person) RETURN p");
 
 ### Querying a single node with parameters
 Parameters have to be prefixed with a $ inside the cypher query.
+All of the Query methods have support for parameterized queries.
 ```cs
 IDriver Driver = GraphDatabase.Driver("bolt://localhost:7687", AuthTokens.Basic("neo4j", "password"));
 INeoContext context = new NeoContext(Driver);
@@ -54,7 +55,7 @@ Person resultPerson = await context.QueryDefault<Person>("MATCH (p:Person { Name
 ```
 
 ### Query a single node and his relations with other nodes
-The mapping function is very simmiliar to how it's used in Dapper.
+The mapping function is very similar to how it's used in Dapper.
 ```cs
 IDriver Driver = GraphDatabase.Driver("bolt://localhost:7687", AuthTokens.Basic("neo4j", "password"));
 INeoContext context = new NeoContext(Driver);
@@ -95,4 +96,50 @@ Person person = new Person()
 };
 INeoContext context = new NeoContext(Driver);
 IResultSummary resultExecuting = await context.InsertNode<Person>(person);
+```
+
+
+### Inserting a relation between existing nodes
+Relations without properties are also supported. Simply create a class without properties. The class name will become the relation type.
+```cs
+IDriver Driver = GraphDatabase.Driver("bolt://localhost:7687", AuthTokens.Basic("neo4j", "password"));
+Owns own = new Owns()
+{
+    OwnedFrom = DateTime.Now.AddYears(-2),
+    OwnedTill = DateTime.Now.AddYears(-1),
+};
+INeoContext context = new NeoContext(Driver);
+IResultSummary resultSummary = await context.InsertRelation<Owns>(
+    "MATCH (n:Country { CountryID: '555' }) " +
+    "MATCH (c:City { CityId: '5555' })", "c", "n",
+    own
+);
+```
+
+### Inserting a new node with a relation to another new node
+```cs
+IDriver Driver = GraphDatabase.Driver("bolt://localhost:7687", AuthTokens.Basic("neo4j", "password"));
+var person = new Person()
+{
+    Age = 50,
+    DateOfBirth = DateTime.Now.AddYears(-50),
+    Id = Guid.NewGuid(),
+    Name = "neo",
+    Salary = 5400.77,
+    Owns = new List<Owns>()
+    {
+        new Owns()
+        {
+            OwnedFrom = DateTime.Now.AddYears(-2),
+            OwnedTill = DateTime.Now.AddYears(-1),
+            House = new House()
+            {
+                Address = "test address",
+                Age = 150
+            }
+        }
+    }
+};
+INeoContext context = new NeoContext(Driver);
+IResultSummary resultExecuting = await context.InsertNodeWithRelation<Person, Owns, House>(person, person.Owns.First(), person.Owns.First().House);
 ```
