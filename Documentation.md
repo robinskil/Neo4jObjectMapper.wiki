@@ -3,6 +3,8 @@
 Welcome to the wiki for the Neo4j Object Mapper library. This an object mapper based on .NET Standard 2.0 .
 Using this library does require the developer to have some knowledge about Cypher.
 
+The NeoContext is supposed to be used as a single instance per application just like the official neo4j driver itself.
+
 ## Query a single node
 ### Example Models
 ```cs
@@ -82,7 +84,7 @@ INeoContext context = new NeoContext(Driver);
 IEnumerable<Person> personsResult = await context.QueryMultiple<Person>("MATCH (p:Person) return p");
 ```
 
-
+## Inserting nodes and relations
 ### Inserting a node
 ```cs
 IDriver Driver = GraphDatabase.Driver("bolt://localhost:7687", AuthTokens.Basic("neo4j", "password"));
@@ -142,4 +144,26 @@ var person = new Person()
 };
 INeoContext context = new NeoContext(Driver);
 IResultSummary resultExecuting = await context.InsertNodeWithRelation<Person, Owns, House>(person, person.Owns.First(), person.Owns.First().House);
+```
+
+## Transactions
+The transaction context acts exactly like the INeoContext only it does everything through a transaction.
+```cs
+IDriver Driver = GraphDatabase.Driver("bolt://localhost:7687", AuthTokens.Basic("neo4j", "password"));
+INeoContext context = new NeoContext(Driver);
+Person person = new Person()
+{
+    Age = 50,
+    DateOfBirth = DateTime.Now.AddYears(-50),
+    Id = Guid.NewGuid(),
+    Name = "neo",
+    Salary = 5400.77,
+};
+//The transactionContext is capable of doing everything the INeoContext can do. 
+//Don't forget to rollback or commit the transaction at the end of the function.
+await context.UseTransaction((transactionContext) =>
+    {
+        await transactionContext.InsertNode<Person>(person);
+        await transactionContext.CommitTransaction();
+    });
 ```
